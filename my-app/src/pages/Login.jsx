@@ -1,101 +1,121 @@
-// src/pages/Login.jsx
+// src/pages/Login.jsx — вход и регистрация через Supabase Auth (пароль проверяет сервер)
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation, Navigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../auth/AuthProvider';
+
+const inputStyle = { width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #ddd', boxSizing: 'border-box' };
 
 export default function Login() {
+  const [mode, setMode] = useState('login'); // 'login' | 'signup'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  
-  // Новое состояние для переключения видимости пароля
-  const [showPassword, setShowPassword] = useState(false); 
-  
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user } = useAuth();
+  const redirectTo = location.state?.from || '/profile';
 
-  const handleLogin = (e) => {
+  if (user) return <Navigate to={redirectTo} replace />;
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name || !email) return alert('Заполните имя и почту');
-
-    const savedUser = JSON.parse(localStorage.getItem('user'));
-
-    if (savedUser && savedUser.password) {
-       if (password !== savedUser.password) {
-         return alert('Неверный пароль!');
-       }
+    setMessage('');
+    if (!email || !password) return setMessage('Введите почту и пароль');
+    if (mode === 'signup') {
+      if (!name.trim()) return setMessage('Введите имя');
+      if (password.length < 8) return setMessage('Пароль должен быть не короче 8 символов');
     }
 
-    const user = { name, email, password: password || (savedUser?.password || null) };
-    localStorage.setItem('user', JSON.stringify(user));
-    
-    navigate('/profile');
+    setBusy(true);
+    try {
+      if (mode === 'login') {
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) return setMessage('Неверная почта или пароль');
+        navigate(redirectTo, { replace: true });
+      } else {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { full_name: name.trim() }, emailRedirectTo: window.location.origin + '/profile' },
+        });
+        if (error) return setMessage(error.message);
+        if (!data.session) {
+          setMessage('Мы отправили письмо для подтверждения почты. Перейдите по ссылке, затем войдите.');
+          setMode('login');
+        } else {
+          navigate(redirectTo, { replace: true });
+        }
+      }
+    } finally {
+      setBusy(false);
+      setPassword('');
+    }
+  };
+
+  const handleReset = async () => {
+    if (!email) return setMessage('Введите почту, чтобы восстановить пароль');
+    await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin + '/settings' });
+    setMessage('Если такой аккаунт есть, мы отправили письмо для сброса пароля.');
   };
 
   return (
     <div style={{ maxWidth: '400px', margin: '100px auto', padding: '40px', backgroundColor: '#f7f4f0', borderRadius: '16px' }}>
-      <h2 style={{ textAlign: 'center', marginBottom: '30px', fontWeight: 'normal' }}>Вход в Облик</h2>
-      
-      <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        <div>
-          <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px' }}>Ваше имя</label>
-          <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Имя Пользователя" style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #ddd', boxSizing: 'border-box' }} />
-        </div>
-        
+      <h2 style={{ textAlign: 'center', marginBottom: '30px', fontWeight: 'normal' }}>
+        {mode === 'login' ? 'Вход в Облик' : 'Регистрация в Облике'}
+      </h2>
+
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        {mode === 'signup' && (
+          <div>
+            <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px' }}>Ваше имя</label>
+            <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Имя Пользователя" style={inputStyle} />
+          </div>
+        )}
+
         <div>
           <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px' }}>Электронная почта</label>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="username@gmail.com" style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #ddd', boxSizing: 'border-box' }} />
+          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="username@gmail.com" style={inputStyle} />
         </div>
 
         <div>
           <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px' }}>Пароль</label>
-          
-          {/* Обертка для поля и иконки */}
           <div style={{ position: 'relative' }}>
-            <input 
-              type={showPassword ? "text" : "password"} // Меняем тип в зависимости от состояния
-              value={password} 
-              onChange={(e) => setPassword(e.target.value)} 
-              placeholder="Введите пароль" 
-              style={{ width: '100%', padding: '12px 40px 12px 12px', borderRadius: '8px', border: '1px solid #ddd', boxSizing: 'border-box' }} 
+            <input
+              type={showPassword ? 'text' : 'password'}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Введите пароль"
+              style={{ ...inputStyle, padding: '12px 40px 12px 12px' }}
             />
-            
-            {/* Кнопка с иконкой глаза */}
-            <button 
-              type="button" 
-              onClick={() => setShowPassword(!showPassword)}
-              style={{ 
-                position: 'absolute', 
-                right: '12px', 
-                top: '50%', 
-                transform: 'translateY(-50%)', 
-                background: 'none', 
-                border: 'none', 
-                cursor: 'pointer', 
-                color: '#888',
-                padding: 0,
-                display: 'flex',
-                alignItems: 'center'
-              }}
-            >
-              {showPassword ? (
-                // Иконка "Глаз открыт"
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                  <circle cx="12" cy="12" r="3"></circle>
-                </svg>
-              ) : (
-                // Иконка "Глаз закрыт"
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                  <line x1="1" y1="1" x2="23" y2="23"></line>
-                </svg>
-              )}
+            <button type="button" onClick={() => setShowPassword(!showPassword)}
+              style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#888', padding: 0 }}>
+              {showPassword ? '🙈' : '👁'}
             </button>
           </div>
         </div>
 
-        <button type="submit" style={{ padding: '15px', backgroundColor: '#701D22', color: '#fff', border: 'none', borderRadius: '30px', cursor: 'pointer', fontSize: '16px', marginTop: '10px' }}>
-          Войти
+        {message && <div style={{ fontSize: '14px', color: '#701D22' }}>{message}</div>}
+
+        <button type="submit" disabled={busy} style={{ padding: '15px', backgroundColor: '#701D22', color: '#fff', border: 'none', borderRadius: '30px', cursor: 'pointer', fontSize: '16px', marginTop: '10px', opacity: busy ? 0.6 : 1 }}>
+          {busy ? 'Подождите…' : mode === 'login' ? 'Войти' : 'Зарегистрироваться'}
         </button>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
+          <button type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setMessage(''); }} style={{ background: 'none', border: 'none', color: '#701D22', cursor: 'pointer', padding: 0 }}>
+            {mode === 'login' ? 'Создать аккаунт' : 'Уже есть аккаунт'}
+          </button>
+          {mode === 'login' && (
+            <button type="button" onClick={handleReset} style={{ background: 'none', border: 'none', color: '#888', cursor: 'pointer', padding: 0 }}>
+              Забыли пароль?
+            </button>
+          )}
+        </div>
       </form>
     </div>
   );
