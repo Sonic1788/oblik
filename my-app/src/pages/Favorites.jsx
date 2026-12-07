@@ -1,27 +1,25 @@
 // src/pages/Favorites.jsx
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth, signOut } from '../auth/AuthProvider';
 
 export default function Favorites() {
-  // Берем имя и почту из памяти браузера
-  const user = JSON.parse(localStorage.getItem('user')) || { name: 'Имя Пользователя', email: 'username@gmail.com' };
-    const toggleSave = (id) => {
+  // Имя и почту берём из сессии Supabase (страница доступна только через RequireAuth)
+  const { user: authUser } = useAuth();
+  const user = {
+    name: authUser?.user_metadata?.full_name || 'Без имени',
+    email: authUser?.email || '',
+  };
+  const [favoritesList, setFavoritesList] = useState([
+    { id: 1, title: 'Тёплый джапанди', style: 'Гостиная · Джапанди', img: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?q=80&w=600&auto=format&fit=crop', isSaved: true },
+    { id: 2, title: 'Скандинавская лёгкость', style: 'Кабинет · Скандинавский', img: 'https://images.unsplash.com/photo-1524758631624-e2822e304c36?q=80&w=600&auto=format&fit=crop', isSaved: true },
+    { id: 3, title: 'Природные акценты', style: 'Гостиная · Джапанди', img: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?q=80&w=600&auto=format&fit=crop', isSaved: true }
+  ]);
+  const toggleSave = (id) => {
     setFavoritesList(favoritesList.map(item => 
       item.id === id ? { ...item, isSaved: !item.isSaved } : item
     ));
   };
-  // ДОБАВЬТЕ ЭТУ СТРОКУ:
-  const [favoritesList, setFavoritesList] = useState([
-    { id: 1, title: 'Тёплый джапанди', style: 'Гостиная · Джапанди', img: '...', isSaved: true },
-    { id: 2, title: 'Скандинавская лёгкость', style: 'Кабинет · Скандинавский', img: '...', isSaved: true },
-    { id: 3, title: 'Природные акценты', style: 'Гостиная · Джапанди', img: '...', isSaved: true }
-  ]);
-  // Данные для карточек избранных стилей (демонстрация)
-  const favorites = [
-    { title: 'Тёплый джапанди', style: 'Гостиная · Джапанди', img: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?q=80&w=600&auto=format&fit=crop' },
-    { title: 'Скандинавская лёгкость', style: 'Кабинет · Скандинавский', img: 'https://images.unsplash.com/photo-1524758631624-e2822e304c36?q=80&w=600&auto=format&fit=crop' },
-    { title: 'Природные акценты', style: 'Гостиная · Джапанди', img: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?q=80&w=600&auto=format&fit=crop' }
-  ];
 
   return (
     <div style={{ backgroundColor: '#F8F5F2', minHeight: '100vh', paddingBottom: '60px' }}>
@@ -94,7 +92,7 @@ export default function Favorites() {
 
           {/* Кнопка выхода */}
           <button 
-            onClick={() => { localStorage.removeItem('user'); window.location.href = '/'; }}
+            onClick={signOut}
             style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'none', border: 'none', color: '#666', padding: '10px 20px', cursor: 'pointer', fontSize: '14px', marginTop: '10px' }}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>

@@ -1,10 +1,15 @@
 // src/pages/Profile.jsx
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth, signOut } from '../auth/AuthProvider';
 
 export default function Profile() {
-  // Получаем данные пользователя из памяти браузера (или ставим заглушку)
-  const user = JSON.parse(localStorage.getItem('user')) || { name: 'Имя Пользователя', email: 'username@gmail.com' };
+  // Данные пользователя берём из сессии Supabase (страница доступна только через RequireAuth)
+  const { user: authUser } = useAuth();
+  const user = {
+    name: authUser?.user_metadata?.full_name || 'Без имени',
+    email: authUser?.email || '',
+  };
   const [searchQuery, setSearchQuery] = useState('');
 
   // Данные для карточек проектов (демонстрация)
@@ -90,7 +95,7 @@ export default function Profile() {
 
           {/* Кнопка выхода */}
           <button 
-            onClick={() => { localStorage.removeItem('user'); window.location.href = '/'; }}
+            onClick={signOut}
             style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'none', border: 'none', color: '#666', padding: '10px 20px', cursor: 'pointer', fontSize: '14px', marginTop: '10px' }}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
