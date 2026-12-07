@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Routes, Route, Link, useNavigate, useLocation } from 'react-router-dom';
 import './App.css'; // ВАЖНО: Подключение стилей
+import { useAuth, RequireAuth } from './auth/AuthProvider';
 
 // Импорт страниц
 import Create from './pages/Create';
@@ -19,8 +20,8 @@ function App() {
   const [isScrolled, setIsScrolled] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  const user = JSON.parse(localStorage.getItem('user'));
-
+  // Вход определяется по реальной сессии Supabase, а не по localStorage
+  const { user } = useAuth();
 
   // Эффект для скрытия шапки при прокрутке
   useEffect(() => {
@@ -92,26 +93,24 @@ function App() {
       {/* ЗДЕСЬ ПЕРЕКЛЮЧАЮТСЯ СТРАНИЦЫ */}
       <main className="main-content-wrapper" style={{ paddingTop: '100px', minHeight: '80vh' }}>
         <Routes>
-  <Route path="/" element={<Home />} />
-  <Route path="/styles" element={<Styles />} />
-  <Route path="/how-it-works" element={<HowItWorks />} />
-  <Route path="/examples" element={<Examples />} />
-  <Route path="/faq" element={<Faq />} />
-  
-  {/* Новые страницы для кабинета */}
-  <Route path="/login" element={<Login />} />
-  <Route path="/profile" element={<Profile />} />
-  <Route path="/favorites" element={<Favorites />} />
-  <Route path="/settings" element={<Settings />} />
-  <Route path="/create" element={<Create />} />
-</Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/styles" element={<Styles />} />
+          <Route path="/how-it-works" element={<HowItWorks />} />
+          <Route path="/examples" element={<Examples />} />
+          <Route path="/faq" element={<Faq />} />
+
+          {/* Личный кабинет — только для вошедших */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
+          <Route path="/favorites" element={<RequireAuth><Favorites /></RequireAuth>} />
+          <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
+          <Route path="/create" element={<RequireAuth><Create /></RequireAuth>} />
+        </Routes>
       </main>
 
-      
-                {/* --- ФУТЕР --- */}
-            {/* --- ФУТЕР --- */}
+      {/* --- ФУТЕР --- */}
       <footer className="footer-wrapper">
-        
+
         {/* 1. БОЛЬШОЙ CTA БЛОК (только для главной) */}
         {location.pathname === '/' && (
           <div className="footer-cta">
